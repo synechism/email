@@ -147,7 +147,7 @@ docker-compose.yml                postgres
 drizzle.config.ts                 drizzle-kit config
 ```
 
-## Run it
+## Run it (local dev)
 
 ```bash
 # Prereqs: node 20+, Docker, cloudflared (or ngrok with authtoken)
@@ -166,6 +166,10 @@ cloudflared tunnel --url http://localhost:3000
 ```
 
 Then sign up at http://localhost:3000, click **Connect Gmail**, complete OAuth, and watch the dashboard.
+
+## Deploy to a VM
+
+See **[DEPLOY.md](./DEPLOY.md)** — step-by-step for `npm run build` + PM2 cluster mode (2 workers) + cloudflared, bound to `0.0.0.0` so the app is reachable at `http://<VM_IP>:3000`. The PM2 config lives in `ecosystem.config.cjs`.
 
 ## Manual test checklist
 
