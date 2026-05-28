@@ -1,8 +1,34 @@
 # Mailbox POC — Unipile + Next.js + better-auth
 
-One-day proof-of-concept built from the engineering memo from Tom Zheng (2026-05-28). The memo asked: can we let users authorize their Gmail/Outlook inboxes through Unipile, sync the content into Postgres, and have our AI procurement agent read from the DB — all without owning Google/Microsoft OAuth verification ourselves?
+One-day proof-of-concept built from Tom Zheng's hackathon-day brief and the follow-up engineering memo (2026-05-28). Can we let users authorize their Gmail/Outlook inboxes through Unipile, sync the content into Postgres, and have our AI procurement agent read from the DB — all without owning Google/Microsoft OAuth verification ourselves?
 
-Short answer: yes. Specifics below.
+Short answer: yes.
+
+## De-risk verdict
+
+The original brief named two engineering uncertainties. Both resolved empirically, not just on paper.
+
+### (a) Does the Unipile API actually work for accessing user Gmail accounts?
+**Yes.** Connected a real Gmail (`abhi.siripurapu1@gmail.com`) end-to-end:
+
+- Hosted OAuth wizard completed in one redirect — no Google Cloud Project required, we used Unipile's default OAuth credentials.
+- `GET /api/v1/emails` returned **103 real messages** spanning a week (Venmo, LinkedIn, Forbes, Substack, OpenTable, etc. — actual inbox content with body text).
+- `mail_received` webhook delivers full message bodies in real time. Verified by sending fresh test emails ("Testing POC", "One more time", "Work this time?") from another account and watching them land in Postgres within ~2–5 seconds.
+
+Two undocumented response shapes tripped me up (`email_id` vs `id` in webhook payload; `webhook_id` vs `id` in create-webhook response) — both reverse-engineered from live calls and fixed in `src/lib/unipile.ts`. Flagging for production code review but not blockers.
+
+### (b) Can a Next.js app (DB) persist authentication to the mailbox?
+**Yes — and it's simpler than I expected, because we don't actually persist tokens.**
+
+The OAuth refresh tokens stay at Unipile. Our Postgres just stores a stable `unipile_account_id` string (~25 chars) per mailbox, linked to our `user.id`. So "persistence" reduces to "do we still have the row after sign-out?" — which is just normal Postgres + better-auth session handling.
+
+Empirically verified:
+- Signed up via better-auth (email/password).
+- Connected Gmail.
+- **Signed out** (session cookie cleared, `connected_mailbox` row untouched).
+- **Signed back in** — mailbox still attached, all 103 emails still readable, no re-auth screen.
+
+This is also why the AI agent path works: it queries Postgres directly with no user session — same data, different caller.
 
 ## Stack
 
